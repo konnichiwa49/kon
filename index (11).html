@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mail Client</title>
+    <script src="https://apis.google.com/js/api.js"></script>
+    <script src="https://accounts.google.com/gsi/client"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ログイン画面 */
+        .login-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .login-screen.hidden {
+            display: none;
+        }
+
+        .login-box {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .login-box h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .login-box p {
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .login-btn {
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 0 auto;
+        }
+
+        .login-btn:active {
+            transform: scale(0.98);
+        }
+
+        .container {
+            display: none;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .container.active {
+            display: flex;
+        }
+
+        /* ヘッダー */
+        .header {
+            background: #fff;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 500;
+        }
+
+        .header-btns {
+            display: flex;
+            gap: 8px;
+        }
+
+        .compose-btn, .list-btn, .logout-btn {
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .list-btn {
+            background: #34a853;
+        }
+
+        .logout-btn {
+            background: #ea4335;
+        }
+
+        /* ナビゲーション */
+        .nav {
+            background: #fff;
+            display: flex;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .nav-item {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .nav-item.active {
+            border-bottom-color: #1a73e8;
+            color: #1a73e8;
+            font-weight: 500;
+        }
+
+        /* メインエリア */
+        .main {
+            flex: 1;
+            overflow-y: auto;
+            background: white;
+        }
+
+        /* メール一覧 */
+        .mail-list, .sent-list {
+            display: none;
+        }
+
+        .mail-list.active, .sent-list.active {
+            display: block;
+        }
+
+        .mail-item {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .mail-item:active {
+            background: #f5f5f5;
+        }
+
+        .mail-item.unread {
+            background: #f8f9fa;
+        }
+
+        .mail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .sender {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .mail-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .edit-btn {
+            background: #34a853;
+            color: white;
+            border: none;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .time {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .subject {
+            font-size: 13px;
+            margin-bottom: 4px;
+            color: #202124;
+        }
+
+        .preview {
+            font-size: 13px;
+            color: #5f6368;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        /* メール詳細 */
+        .mail-detail {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .mail-detail.active {
+            display: flex;
+        }
+
+        .detail-header {
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .back-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .detail-subject {
+            font-size: 18px;
+            font-weight: 500;
+            flex: 1;
+        }
+
+        .detail-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .detail-sender {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #1a73e8;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+
+        .sender-info {
+            flex: 1;
+        }
+
+        .sender-name {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .sender-email {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .detail-time {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .mail-body {
+            line-height: 1.6;
+            color: #202124;
+            white-space: pre-wrap;
+        }
+
+        /* 新規作成 */
+        .compose {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: white;
+            z-index: 100;
+        }
+
+        .compose.active {
+            display: flex;
+        }
+
+        .compose-header {
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .compose-title {
+            font-size: 18px;
+            font-weight: 500;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .compose-form {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-field {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .form-field input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .toggle-cc {
+            color: #1a73e8;
+            font-size: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .cc-fields {
+            display: none;
+        }
+
+        .cc-fields.active {
+            display: block;
+        }
+
+        .compose-body {
+            flex: 1;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .compose-body textarea {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 14px;
+            resize: none;
+            font-family: inherit;
+        }
+
+        .compose-actions {
+            padding: 16px;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 12px;
+        }
+
+        .send-btn {
+            flex: 1;
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .cancel-btn {
+            padding: 12px 24px;
+            background: #f5f5f5;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        /* アドレスリスト */
+        .address-list {
+            display: none;
+        }
+
+        .address-list.active {
+            display: block;
+        }
+
+        .address-item {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .address-info {
+            flex: 1;
+        }
+
+        .address-name {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 2px;
+        }
+
+        .address-email {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .delete-btn {
+            background: #ea4335;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .add-address-btn {
+            margin: 16px;
+            background: #34a853;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        /* サジェスト */
+        .suggest-list {
+            position: absolute;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            width: calc(100% - 32px);
+            margin-top: 2px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 10;
+            display: none;
+        }
+
+        .suggest-list.active {
+            display: block;
+        }
+
+        .suggest-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .suggest-item:hover {
+            background: #f5f5f5;
+        }
+
+        .suggest-item:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- ログイン画面 -->
+    <div class="login-screen" id="loginScreen">
+        <div class="login-box">
+            <h1>📧 Mail Client</h1>
+            <p>Gmailと連携してメールを管理</p>
+            <button class="login-btn" onclick="handleLogin()">
+                <svg width="18" height="18" viewBox="0 0 18 18">
+                    <path fill="#4285F4" d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 002.38-5.88c0-.57-.05-.66-.15-1.18z"/>
+                    <path fill="#34A853" d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2a4.8 4.8 0 01-7.18-2.54H1.83v2.07A8 8 0 008.98 17z"/>
+                    <path fill="#FBBC05" d="M4.5 10.52a4.8 4.8 0 010-3.04V5.41H1.83a8 8 0 000 7.18l2.67-2.07z"/>
+                    <path fill="#EA4335" d="M8.98 4.18c1.17 0 2.23.4 3.06 1.2l2.3-2.3A8 8 0 001.83 5.4L4.5 7.49a4.77 4.77 0 014.48-3.3z"/>
+                </svg>
+                Gmailでログイン
+            </button>
+        </div>
+    </div>
+
+    <!-- メインアプリ -->
+    <div class="container" id="mainApp">
+        <div class="header">
+            <h1>📧 Mail</h1>
+            <div class="header-btns">
+                <button class="list-btn" onclick="showAddressList()">📋</button>
+                <button class="compose-btn" onclick="showCompose()">作成</button>
+                <button class="logout-btn" onclick="handleLogout()">ログアウト</button>
+            </div>
+        </div>
+
+        <div class="nav">
+            <div class="nav-item active" onclick="switchTab('inbox')">受信</div>
+            <div class="nav-item" onclick="switchTab('sent')">送信済み</div>
+            <div class="nav-item" onclick="switchTab('addresses')">リスト</div>
+        </div>
+
+        <div class="main">
+            <!-- 受信トレイ -->
+            <div class="mail-list active" id="mailList">
+                <div class="loading">メールを読み込み中...</div>
+            </div>
+
+            <!-- 送信済み -->
+            <div class="sent-list" id="sentList"></div>
+
+            <!-- アドレスリスト -->
+            <div class="address-list" id="addressList">
+                <button class="add-address-btn" onclick="addNewAddress()">+ 新規追加</button>
+                <div id="addressItems"></div>
+            </div>
+
+            <!-- メール詳細 -->
+            <div class="mail-detail" id="mailDetail">
+                <div class="detail-header">
+                    <button class="back-btn" onclick="showList()">←</button>
+                    <span class="detail-subject" id="detailSubject"></span>
+                </div>
+                <div class="detail-content">
+                    <div class="detail-sender">
+                        <div class="avatar" id="detailAvatar"></div>
+                        <div class="sender-info">
+                            <div class="sender-name" id="detailSender"></div>
+                            <div class="sender-email" id="detailEmail"></div>
+                        </div>
+                        <div class="detail-time" id="detailTime"></div>
+                    </div>
+                    <div class="mail-body" id="detailBody"></div>
+                </div>
+            </div>
+
+            <!-- 新規作成 -->
+            <div class="compose" id="compose">
+                <div class="compose-header">
+                    <span class="compose-title">新規メッセージ</span>
+                    <button class="close-btn" onclick="closeCompose()">×</button>
+                </div>
+                <div class="compose-form">
+                    <div class="form-field" style="position: relative;">
+                        <input type="text" placeholder="宛先" id="composeTo" oninput="showSuggestions(this.value)">
+                        <span class="toggle-cc" onclick="toggleCC()">CC/BCC</span>
+                        <div class="suggest-list" id="suggestList"></div>
+                    </div>
+                    <div class="cc-fields" id="ccFields">
+                        <div class="form-field">
+                            <input type="text" placeholder="CC" id="composeCc">
+                        </div>
+                        <div class="form-field">
+                            <input type="text" placeholder="BCC" id="composeBcc">
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <input type="text" placeholder="件名" id="composeSubject">
+                    </div>
+                    <div class="compose-body">
+                        <textarea id="composeBody" placeholder="メッセージを入力..."></textarea>
+                    </div>
+                </div>
+                <div class="compose-actions">
+                    <button class="send-btn" onclick="sendMail()">送信</button>
+                    <button class="cancel-btn" onclick="closeCompose()">キャンセル</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* ヘッダー */
+        .header {
+            background: #fff;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 500;
+        }
+
+        .header-btns {
+            display: flex;
+            gap: 8px;
+        }
+
+        .compose-btn, .list-btn {
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .list-btn {
+            background: #34a853;
+        }
+
+        /* ナビゲーション */
+        .nav {
+            background: #fff;
+            display: flex;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .nav-item {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .nav-item.active {
+            border-bottom-color: #1a73e8;
+            color: #1a73e8;
+            font-weight: 500;
+        }
+
+        /* メインエリア */
+        .main {
+            flex: 1;
+            overflow-y: auto;
+            background: white;
+        }
+
+        /* メール一覧 */
+        .mail-list, .sent-list {
+            display: none;
+        }
+
+        .mail-list.active, .sent-list.active {
+            display: block;
+        }
+
+        .mail-item {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .mail-item:active {
+            background: #f5f5f5;
+        }
+
+        .mail-item.unread {
+            background: #f8f9fa;
+        }
+
+        .mail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .sender {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .mail-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .edit-btn {
+            background: #34a853;
+            color: white;
+            border: none;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .time {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .subject {
+            font-size: 13px;
+            margin-bottom: 4px;
+            color: #202124;
+        }
+
+        .preview {
+            font-size: 13px;
+            color: #5f6368;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* メール詳細 */
+        .mail-detail {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .mail-detail.active {
+            display: flex;
+        }
+
+        .detail-header {
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .back-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .detail-subject {
+            font-size: 18px;
+            font-weight: 500;
+            flex: 1;
+        }
+
+        .detail-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .detail-sender {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #1a73e8;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+
+        .sender-info {
+            flex: 1;
+        }
+
+        .sender-name {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .sender-email {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .detail-time {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .mail-body {
+            line-height: 1.6;
+            color: #202124;
+            white-space: pre-wrap;
+        }
+
+        /* 新規作成 */
+        .compose {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: white;
+            z-index: 100;
+        }
+
+        .compose.active {
+            display: flex;
+        }
+
+        .compose-header {
+            padding: 16px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .compose-title {
+            font-size: 18px;
+            font-weight: 500;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .compose-form {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-field {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .form-field input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 14px;
+        }
+
+        .toggle-cc {
+            color: #1a73e8;
+            font-size: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .cc-fields {
+            display: none;
+        }
+
+        .cc-fields.active {
+            display: block;
+        }
+
+        .compose-body {
+            flex: 1;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .compose-body textarea {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 14px;
+            resize: none;
+            font-family: inherit;
+        }
+
+        .compose-actions {
+            padding: 16px;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 12px;
+        }
+
+        .send-btn {
+            flex: 1;
+            background: #1a73e8;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .cancel-btn {
+            padding: 12px 24px;
+            background: #f5f5f5;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        /* アドレスリスト */
+        .address-list {
+            display: none;
+        }
+
+        .address-list.active {
+            display: block;
+        }
+
+        .address-item {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .address-info {
+            flex: 1;
+        }
+
+        .address-name {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 2px;
+        }
+
+        .address-email {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .delete-btn {
+            background: #ea4335;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .add-address-btn {
+            margin: 16px;
+            background: #34a853;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        /* サジェスト */
+        .suggest-list {
+            position: absolute;
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            width: calc(100% - 32px);
+            margin-top: 2px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 10;
+            display: none;
+        }
+
+        .suggest-list.active {
+            display: block;
+        }
+
+        .suggest-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .suggest-item:hover {
+            background: #f5f5f5;
+        }
+
+        .suggest-item:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📧 Mail</h1>
+            <div class="header-btns">
+                <button class="list-btn" onclick="showAddressList()">📋</button>
+                <button class="compose-btn" onclick="showCompose()">作成</button>
+            </div>
+        </div>
+
+        <div class="nav">
+            <div class="nav-item active" onclick="switchTab('inbox')">受信</div>
+            <div class="nav-item" onclick="switchTab('sent')">送信済み</div>
+            <div class="nav-item" onclick="switchTab('addresses')">リスト</div>
+        </div>
+
+        <div class="main">
+            <!-- 受信トレイ -->
+            <div class="mail-list active" id="mailList">
+                <div class="mail-item unread" onclick="showDetail('inbox', 0)">
+                    <div class="mail-header">
+                        <span class="sender">田中太郎</span>
+                        <span class="time">10:32</span>
+                    </div>
+                    <div class="subject">来週のミーティングについて</div>
+                    <div class="preview">お疲れ様です。来週のミーティングの件ですが、時間変更のご相談です...</div>
+                </div>
+
+                <div class="mail-item" onclick="showDetail('inbox', 1)">
+                    <div class="mail-header">
+                        <span class="sender">佐藤花子</span>
+                        <span class="time">昨日</span>
+                    </div>
+                    <div class="subject">プロジェクト進捗報告</div>
+                    <div class="preview">お世話になっております。第2四半期のプロジェクト進捗をご報告いたします...</div>
+                </div>
+            </div>
+
+            <!-- 送信済み -->
+            <div class="sent-list" id="sentList">
+                <div class="mail-item" onclick="showDetail('sent', 0)">
+                    <div class="mail-header">
+                        <div>
+                            <span class="sender">山田次郎</span>
+                        </div>
+                        <div class="mail-actions">
+                            <button class="edit-btn" onclick="event.stopPropagation(); editMail(0)">📝編集</button>
+                            <span class="time">10/23</span>
+                        </div>
+                    </div>
+                    <div class="subject">資料送付の件</div>
+                    <div class="preview">お世話になっております。ご依頼の資料を添付いたします...</div>
+                </div>
+
+                <div class="mail-item" onclick="showDetail('sent', 1)">
+                    <div class="mail-header">
+                        <div>
+                            <span class="sender">鈴木一郎</span>
+                        </div>
+                        <div class="mail-actions">
+                            <button class="edit-btn" onclick="event.stopPropagation(); editMail(1)">📝編集</button>
+                            <span class="time">10/22</span>
+                        </div>
+                    </div>
+                    <div class="subject">週末の予定について</div>
+                    <div class="preview">お疲れ様です。週末の予定ですが、土曜日19時からでいかがでしょうか...</div>
+                </div>
+            </div>
+
+            <!-- アドレスリスト -->
+            <div class="address-list" id="addressList">
+                <button class="add-address-btn" onclick="addNewAddress()">+ 新規追加</button>
+                <div id="addressItems"></div>
+            </div>
+
+            <!-- メール詳細 -->
+            <div class="mail-detail" id="mailDetail">
+                <div class="detail-header">
+                    <button class="back-btn" onclick="showList()">←</button>
+                    <span class="detail-subject" id="detailSubject"></span>
+                </div>
+                <div class="detail-content">
+                    <div class="detail-sender">
+                        <div class="avatar" id="detailAvatar"></div>
+                        <div class="sender-info">
+                            <div class="sender-name" id="detailSender"></div>
+                            <div class="sender-email" id="detailEmail"></div>
+                        </div>
+                        <div class="detail-time" id="detailTime"></div>
+                    </div>
+                    <div class="mail-body" id="detailBody"></div>
+                </div>
+            </div>
+
+            <!-- 新規作成 -->
+            <div class="compose" id="compose">
+                <div class="compose-header">
+                    <span class="compose-title">新規メッセージ</span>
+                    <button class="close-btn" onclick="closeCompose()">×</button>
+                </div>
+                <div class="compose-form">
+                    <div class="form-field" style="position: relative;">
+                        <input type="text" placeholder="宛先" id="composeTo" oninput="showSuggestions(this.value)">
+                        <span class="toggle-cc" onclick="toggleCC()">CC/BCC</span>
+                        <div class="suggest-list" id="suggestList"></div>
+                    </div>
+                    <div class="cc-fields" id="ccFields">
+                        <div class="form-field">
+                            <input type="text" placeholder="CC" id="composeCc">
+                        </div>
+                        <div class="form-field">
+                            <input type="text" placeholder="BCC" id="composeBcc">
+                        </div>
+                    </div>
+                    <div class="form-field">
+                        <input type="text" placeholder="件名" id="composeSubject">
+                    </div>
+                    <div class="compose-body">
+                        <textarea id="composeBody" placeholder="メッセージを入力..."></textarea>
+                    </div>
+                </div>
+                <div class="compose-actions">
+                    <button class="send-btn" onclick="sendMail()">送信</button>
+                    <button class="cancel-btn" onclick="closeCompose()">キャンセル</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Gmail API設定
+        const CLIENT_ID = '367815141718-32063sap77rtfco7tbamo21q1d8vn6aa.apps.googleusercontent.com';
+        const SCOPES = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send';
+        
+        let accessToken = null;
+        let tokenClient;
+        
+        // データ
+        let inboxMails = [];
+        let sentMails = JSON.parse(localStorage.getItem('sentMails') || '[]');
+        let addresses = JSON.parse(localStorage.getItem('addresses') || '[]');
+        let currentTab = 'inbox';
+
+        // 初期化
+        function initClient() {
+            gapi.load('client', async () => {
+                await gapi.client.init({
+                    discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/gmail/v1/rest']
+                });
+
+                // トークンクライアント初期化
+                tokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: CLIENT_ID,
+                    scope: SCOPES,
+                    callback: async (tokenResponse) => {
+                        if (tokenResponse.access_token) {
+                            accessToken = tokenResponse.access_token;
+                            gapi.client.setToken({ access_token: accessToken });
+                            document.getElementById('loginScreen').classList.add('hidden');
+                            document.getElementById('mainApp').classList.add('active');
+                            await loadGmailMessages();
+                            renderSentMails();
+                            renderAddresses();
+                        }
+                    }
+                });
+            });
+        }
+
+        // ページ読み込み時
+        window.onload = function() {
+            initClient();
+        };
+
+        function handleLogin() {
+            tokenClient.requestAccessToken({ prompt: 'consent' });
+        }
+
+        function handleLogout() {
+            if (confirm('ログアウトしますか？')) {
+                accessToken = null;
+                gapi.client.setToken(null);
+                document.getElementById('mainApp').classList.remove('active');
+                document.getElementById('loginScreen').classList.remove('hidden');
+            }
+        }
+
+        async function loadGmailMessages() {
+            try {
+                const response = await gapi.client.gmail.users.messages.list({
+                    userId: 'me',
+                    maxResults: 20
+                });
+
+                const messages = response.result.messages || [];
+                inboxMails = [];
+
+                for (const msg of messages.slice(0, 10)) {
+                    const detail = await gapi.client.gmail.users.messages.get({
+                        userId: 'me',
+                        id: msg.id,
+                        format: 'full'
+                    });
+
+                    const headers = detail.result.payload.headers;
+                    const from = headers.find(h => h.name.toLowerCase() === 'from')?.value || '';
+                    const subject = headers.find(h => h.name.toLowerCase() === 'subject')?.value || '(件名なし)';
+                    const date = headers.find(h => h.name.toLowerCase() === 'date')?.value || '';
+                    
+                    let body = '';
+                    const payload = detail.result.payload;
+                    
+                    if (payload.body && payload.body.data) {
+                        body = decodeBase64(payload.body.data);
+                    } else if (payload.parts) {
+                        const textPart = payload.parts.find(p => p.mimeType === 'text/plain');
+                        if (textPart && textPart.body && textPart.body.data) {
+                            body = decodeBase64(textPart.body.data);
+                        }
+                    }
+
+                    inboxMails.push({
+                        id: msg.id,
+                        sender: from.split('<')[0].trim() || from,
+                        email: from.match(/<(.+)>/)?.[1] || from,
+                        subject: subject,
+                        time: formatDate(date),
+                        body: body.substring(0, 1000)
+                    });
+                }
+
+                renderInboxMails();
+            } catch (error) {
+                console.error('メール読み込みエラー:', error);
+                alert('メールの読み込みに失敗しました');
+            }
+        }
+
+        function decodeBase64(str) {
+            try {
+                return decodeURIComponent(escape(atob(str.replace(/-/g, '+').replace(/_/g, '/'))));
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            const now = new Date();
+            const diff = now - date;
+            
+            if (diff < 86400000) {
+                return date.toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'});
+            } else {
+                return date.toLocaleDateString('ja-JP', {month: 'numeric', day: 'numeric'});
+            }
+        }
+
+        function renderInboxMails() {
+            const container = document.getElementById('mailList');
+            container.innerHTML = inboxMails.map((mail, i) => `
+                <div class="mail-item" onclick="showDetail('inbox', ${i})">
+                    <div class="mail-header">
+                        <span class="sender">${escapeHtml(mail.sender)}</span>
+                        <span class="time">${mail.time}</span>
+                    </div>
+                    <div class="subject">${escapeHtml(mail.subject)}</div>
+                    <div class="preview">${escapeHtml(mail.body.substring(0, 50))}...</div>
+                </div>
+            `).join('');
+        }
+
+        function renderSentMails() {
+            const container = document.getElementById('sentList');
+            container.innerHTML = sentMails.map((mail, i) => `
+                <div class="mail-item" onclick="showDetail('sent', ${i})">
+                    <div class="mail-header">
+                        <div>
+                            <span class="sender">${escapeHtml(mail.sender)}</span>
+                        </div>
+                        <div class="mail-actions">
+                            <button class="edit-btn" onclick="event.stopPropagation(); editMail(${i})">📝編集</button>
+                            <span class="time">${mail.time}</span>
+                        </div>
+                    </div>
+                    <div class="subject">${escapeHtml(mail.subject)}</div>
+                    <div class="preview">${escapeHtml(mail.body.substring(0, 50))}...</div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function sendGmailMessage(to, subject, body, cc = '', bcc = '') {
+            const email = [
+                `To: ${to}`,
+                cc ? `Cc: ${cc}` : '',
+                bcc ? `Bcc: ${bcc}` : '',
+                `Subject: ${subject}`,
+                'Content-Type: text/plain; charset=utf-8',
+                '',
+                body
+            ].filter(line => line !== '').join('\r\n');
+
+            const base64Email = btoa(unescape(encodeURIComponent(email)))
+                .replace(/\+/g, '-')
+                .replace(/\//g, '_')
+                .replace(/=+$/, '');
+
+            try {
+                await gapi.client.gmail.users.messages.send({
+                    userId: 'me',
+                    resource: {
+                        raw: base64Email
+                    }
+                });
+
+                sentMails.unshift({
+                    to: to,
+                    sender: to.split('@')[0],
+                    subject: subject,
+                    time: new Date().toLocaleDateString('ja-JP'),
+                    body: body,
+                    cc: cc,
+                    bcc: bcc
+                });
+                localStorage.setItem('sentMails', JSON.stringify(sentMails));
+                renderSentMails();
+
+                return true;
+            } catch (error) {
+                console.error('送信エラー:', error);
+                return false;
+            }
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            event.target.classList.add('active');
+
+            document.getElementById('mailList').classList.remove('active');
+            document.getElementById('sentList').classList.remove('active');
+            document.getElementById('addressList').classList.remove('active');
+            document.getElementById('mailDetail').classList.remove('active');
+
+            if (tab === 'inbox') {
+                document.getElementById('mailList').classList.add('active');
+            } else if (tab === 'sent') {
+                document.getElementById('sentList').classList.add('active');
+            } else if (tab === 'addresses') {
+                document.getElementById('addressList').classList.add('active');
+            }
+        }
+
+        function showList() {
+            document.getElementById('mailDetail').classList.remove('active');
+            if (currentTab === 'inbox') {
+                document.getElementById('mailList').classList.add('active');
+            } else {
+                document.getElementById('sentList').classList.add('active');
+            }
+        }
+
+        function showDetail(type, index) {
+            const mail = type === 'inbox' ? inboxMails[index] : sentMails[index];
+            document.getElementById('detailSubject').textContent = mail.subject;
+            document.getElementById('detailAvatar').textContent = mail.sender.charAt(0);
+            document.getElementById('detailSender').textContent = mail.sender;
+            document.getElementById('detailEmail').textContent = type === 'inbox' ? mail.email : mail.to;
+            document.getElementById('detailTime').textContent = mail.time;
+            document.getElementById('detailBody').textContent = mail.body;
+
+            document.getElementById('mailList').classList.remove('active');
+            document.getElementById('sentList').classList.remove('active');
+            document.getElementById('mailDetail').classList.add('active');
+        }
+
+        function showCompose() {
+            document.getElementById('compose').classList.add('active');
+        }
+
+        function closeCompose() {
+            document.getElementById('compose').classList.remove('active');
+            document.getElementById('composeTo').value = '';
+            document.getElementById('composeCc').value = '';
+            document.getElementById('composeBcc').value = '';
+            document.getElementById('composeSubject').value = '';
+            document.getElementById('composeBody').value = '';
+            document.getElementById('ccFields').classList.remove('active');
+            document.getElementById('suggestList').classList.remove('active');
+        }
+
+        function toggleCC() {
+            document.getElementById('ccFields').classList.toggle('active');
+        }
+
+        function editMail(index) {
+            const mail = sentMails[index];
+            document.getElementById('composeTo').value = mail.to;
+            document.getElementById('composeCc').value = mail.cc || '';
+            document.getElementById('composeBcc').value = mail.bcc || '';
+            document.getElementById('composeSubject').value = mail.subject;
+            document.getElementById('composeBody').value = mail.body;
+            
+            if (mail.cc || mail.bcc) {
+                document.getElementById('ccFields').classList.add('active');
+            }
+            
+            showCompose();
+        }
+
+        async function sendMail() {
+            const to = document.getElementById('composeTo').value;
+            const subject = document.getElementById('composeSubject').value;
+            const body = document.getElementById('composeBody').value;
+            const cc = document.getElementById('composeCc').value;
+            const bcc = document.getElementById('composeBcc').value;
+
+            if (!to || !subject || !body) {
+                alert('宛先、件名、本文を入力してください');
+                return;
+            }
+
+            const success = await sendGmailMessage(to, subject, body, cc, bcc);
+            
+            if (success) {
+                if (!addresses.find(a => a.email === to)) {
+                    addresses.push({
+                        name: to.split('@')[0],
+                        email: to,
+                        auto: true
+                    });
+                    localStorage.setItem('addresses', JSON.stringify(addresses));
+                    renderAddresses();
+                }
+
+                alert('送信しました！');
+                closeCompose();
+            } else {
+                alert('送信に失敗しました');
+            }
+        }
+
+        function showAddressList() {
+            switchTab('addresses');
+            document.querySelectorAll('.nav-item').forEach((item, i) => {
+                item.classList.remove('active');
+                if (i === 2) item.classList.add('active');
+            });
+            document.getElementById('mailList').classList.remove('active');
+            document.getElementById('sentList').classList.remove('active');
+            document.getElementById('addressList').classList.add('active');
+        }
+
+        function addNewAddress() {
+            const name = prompt('名前を入力:');
+            if (!name) return;
+            const email = prompt('メールアドレスを入力:');
+            if (!email) return;
+
+            addresses.push({ name, email, auto: false });
+            localStorage.setItem('addresses', JSON.stringify(addresses));
+            renderAddresses();
+        }
+
+        function deleteAddress(index) {
+            if (confirm('削除しますか?')) {
+                addresses.splice(index, 1);
+                localStorage.setItem('addresses', JSON.stringify(addresses));
+                renderAddresses();
+            }
+        }
+
+        function renderAddresses() {
+            const container = document.getElementById('addressItems');
+            container.innerHTML = addresses.map((addr, i) => `
+                <div class="address-item">
+                    <div class="address-info">
+                        <div class="address-name">${escapeHtml(addr.name)}${addr.auto ? ' (自動)' : ''}</div>
+                        <div class="address-email">${escapeHtml(addr.email)}</div>
+                    </div>
+                    <button class="delete-btn" onclick="deleteAddress(${i})">削除</button>
+                </div>
+            `).join('');
+        }
+
+        function showSuggestions(value) {
+            const list = document.getElementById('suggestList');
+            if (!value) {
+                list.classList.remove('active');
+                return;
+            }
+
+            const filtered = addresses.filter(a => 
+                a.name.toLowerCase().includes(value.toLowerCase()) || 
+                a.email.toLowerCase().includes(value.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                list.classList.remove('active');
+                return;
+            }
+
+            list.innerHTML = filtered.map(addr => `
+                <div class="suggest-item" onclick="selectAddress('${escapeHtml(addr.email)}')">
+                    <div class="address-name">${escapeHtml(addr.name)}</div>
+                    <div class="address-email">${escapeHtml(addr.email)}</div>
+                </div>
+            `).join('');
+            list.classList.add('active');
+        }
+
+        function selectAddress(email) {
+            document.getElementById('composeTo').value = email;
+            document.getElementById('suggestList').classList.remove('active');
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.form-field')) {
+                document.getElementById('suggestList').classList.remove('active');
+            }
+        });
+    </script>
+</body>
+</html>
